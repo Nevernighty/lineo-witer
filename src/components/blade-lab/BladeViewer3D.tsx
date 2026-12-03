@@ -406,7 +406,7 @@ export function BladeViewer3D({
         </group>
 
         {cinema?.stage && cinema.stage !== 'none' && (
-          <ScenarioStage stage={cinema.stage} R={R} H={H} isVAWT={isVAWT} V={windSpeed} />
+          <ScenarioStage stage={cinema.stage} R={R} H={H} isVAWT={isVAWT} V={windSpeed} anchor={rotorCenter} />
         )}
         {cinema?.vfxBus && <VfxLayer bus={cinema.vfxBus} scale={Math.max(R, H) / 3} center={rotorCenter} />}
         {cinema?.step && (

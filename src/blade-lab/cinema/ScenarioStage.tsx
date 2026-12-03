@@ -1,14 +1,14 @@
 // ScenarioStage — 3D actors specific to a scenario. Now supports urban stages
 // backed by the user-uploaded building GLBs.
 
-import { Component, type ErrorInfo, type ReactNode, useRef, useMemo, Suspense } from 'react';
+import { Component, type ErrorInfo, type ReactNode, useRef, useMemo, useState, useCallback, Suspense } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { StageId } from './types';
 import { GlbModel } from '@/three/GlbModel';
 import { BUILDING_MODELS } from '@/assets/buildings';
 
-interface Props { stage: StageId; R: number; H: number; isVAWT: boolean; V: number; }
+interface Props { stage: StageId; R: number; H: number; isVAWT: boolean; V: number; anchor?: [number, number, number]; }
 
 class StageAssetBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -34,10 +34,10 @@ function BuildingFallback({ position, size }: { position: [number, number, numbe
   );
 }
 
-export function ScenarioStage({ stage, R, H, isVAWT, V }: Props) {
+export function ScenarioStage({ stage, R, H, isVAWT, V, anchor = [0, 0, 0] }: Props) {
   if (stage === 'rooftop')        return <RooftopStage R={R} H={H} isVAWT={isVAWT} />;
-  if (stage === 'rooftop_5floor') return <Rooftop5Stage R={R} H={H} isVAWT={isVAWT} />;
-  if (stage === 'ridge')          return <RidgeStage R={R} H={H} isVAWT={isVAWT} />;
+  if (stage === 'rooftop_5floor') return <Rooftop5Stage R={R} H={H} isVAWT={isVAWT} anchor={anchor} />;
+  if (stage === 'ridge')          return <RidgeStage R={R} H={H} isVAWT={isVAWT} anchor={anchor} withMast />;
   if (stage === 'ridge_spire')    return <RidgeSpireStage R={R} H={H} isVAWT={isVAWT} />;
   if (stage === 'urban_canyon')   return <UrbanCanyonStage R={R} H={H} isVAWT={isVAWT} V={V} />;
   if (stage === 'wake')           return <WakeStage R={R} H={H} isVAWT={isVAWT} V={V} />;
@@ -48,6 +48,21 @@ function groundY(R: number, H: number, isVAWT: boolean) {
   return isVAWT ? -H / 2 - R * 0.1 : -R * 1.1;
 }
 
+/** Lowest point swept by the rotor, relative to the rotor centre. */
+function rotorBottom(R: number, H: number, isVAWT: boolean) {
+  return isVAWT ? -H / 2 : -R;
+}
+
+function Mast({ from, to, R }: { from: [number, number, number]; to: number; R: number }) {
+  const len = Math.max(0.01, to - from[1]);
+  return (
+    <mesh position={[from[0], from[1] + len / 2, from[2]]}>
+      <cylinderGeometry args={[R * 0.035, R * 0.05, len, 12]} />
+      <meshStandardMaterial color="#8a96a3" metalness={0.5} roughness={0.4} />
+    </mesh>
+  );
+}
+
 function RooftopStage({ R, H, isVAWT }: { R: number; H: number; isVAWT: boolean }) {
   const gY = groundY(R, H, isVAWT);
   return (
@@ -56,7 +71,7 @@ function RooftopStage({ R, H, isVAWT }: { R: number; H: number; isVAWT: boolean 
         <boxGeometry args={[R * 6, R * 0.1, R * 4]} />
         <meshStandardMaterial color="#2a2a30" roughness={0.9} />
       </mesh>
-      <mesh position={[0, gY + R * 0.55, -R * 0.8]}>
+      <mesh position={[0, gY + R * 0.55, -R * (isVAWT ? 1.7 : 0.8)]}>
         <boxGeometry args={[R * 6, R * 0.9, R * 0.15]} />
         <meshStandardMaterial color="#3a3a40" roughness={0.85} />
       </mesh>
@@ -64,29 +79,38 @@ function RooftopStage({ R, H, isVAWT }: { R: number; H: number; isVAWT: boolean 
   );
 }
 
-// Real 5-storey apartment block underneath, turbine sits on the roof plane.
-function Rooftop5Stage({ R, H, isVAWT }: { R: number; H: number; isVAWT: boolean }) {
-  const gY = groundY(R, H, isVAWT);
+// Real 5-storey apartment block underneath; the measured roof is placed below
+// the rotor's swept envelope with a mast, so the rotor never sits inside it.
+function Rooftop5Stage({ R, H, isVAWT, anchor }: { R: number; H: number; isVAWT: boolean; anchor: [number, number, number] }) {
   const spec = BUILDING_MODELS.slavutych5;
   const targetSize = Math.min(R * 4.2, Math.max(R, H) * 3.4);
+  const [roofH, setRoofH] = useState(spec.roofHeight * (targetSize / spec.targetSize));
+  const onMeasured = useCallback((b: THREE.Box3) => setRoofH(b.max.y), []);
+  const roofY = anchor[1] + rotorBottom(R, H, isVAWT) - R * 0.45;
+  const baseY = roofY - roofH;
+  const pos: [number, number, number] = [anchor[0], baseY, anchor[2]];
   return (
     <group>
-      <StageAssetBoundary fallback={<BuildingFallback position={[0, gY, R * 2.4]} size={targetSize} />}>
-        <Suspense fallback={<BuildingFallback position={[0, gY, R * 2.4]} size={targetSize} />}>
-          <GlbModel url={spec.url} position={[0, gY, R * 2.4]} fitSize={targetSize} groundAlign spin={0} />
+      <StageAssetBoundary fallback={<BuildingFallback position={pos} size={targetSize} />}>
+        <Suspense fallback={<BuildingFallback position={pos} size={targetSize} />}>
+          <GlbModel url={spec.url} position={pos} fitSize={targetSize} groundAlign spin={0} onMeasured={onMeasured} />
         </Suspense>
       </StageAssetBoundary>
-      {/* Parapet upstream to keep the recirculation lesson intact */}
-      <mesh position={[0, gY + spec.roofHeight * (targetSize / spec.targetSize) + R * 0.35, -R * 0.9]}>
-        <boxGeometry args={[R * 5, R * 0.7, R * 0.15]} />
+      {/* Parapet upstream of the rotor footprint keeps the recirculation lesson intact */}
+      <mesh position={[anchor[0], roofY + R * 0.3, anchor[2] - Math.max(R, isVAWT ? R * 1.6 : R) - R * 0.4]}>
+        <boxGeometry args={[R * 5, R * 0.6, R * 0.15]} />
         <meshStandardMaterial color="#3a3a40" roughness={0.85} />
       </mesh>
+      <Mast from={[anchor[0], roofY, anchor[2]]} to={anchor[1] + (isVAWT ? -H / 2 : 0)} R={R} />
     </group>
   );
 }
 
-function RidgeStage({ R, H, isVAWT }: { R: number; H: number; isVAWT: boolean }) {
-  const gY = groundY(R, H, isVAWT);
+function RidgeStage({ R, H, isVAWT, anchor = [0, 0, 0], withMast = false }: { R: number; H: number; isVAWT: boolean; anchor?: [number, number, number]; withMast?: boolean }) {
+  // Ridge crest sits a mast-length below the rotor's lowest swept point.
+  const peak = R * 1.2;
+  const crestY = anchor[1] + rotorBottom(R, H, isVAWT) - R * 0.35;
+  const gY = Math.min(groundY(R, H, isVAWT), crestY - peak);
   const geom = useMemo(() => {
     const w = R * 8, d = R * 7, seg = 48;
     const g = new THREE.PlaneGeometry(w, d, seg, seg);
@@ -101,9 +125,12 @@ function RidgeStage({ R, H, isVAWT }: { R: number; H: number; isVAWT: boolean })
     return g;
   }, [R]);
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, gY, 0]} geometry={geom}>
-      <meshStandardMaterial color="#1a2820" roughness={1} />
-    </mesh>
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, gY, 0]} geometry={geom}>
+        <meshStandardMaterial color="#1a2820" roughness={1} />
+      </mesh>
+      {withMast && <Mast from={[anchor[0], gY + peak, anchor[2]]} to={anchor[1] + (isVAWT ? -H / 2 : 0)} R={R} />}
+    </group>
   );
 }
 

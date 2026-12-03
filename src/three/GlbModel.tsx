@@ -56,6 +56,7 @@ export function GlbModel({
   const rotorRef = useRef<THREE.Object3D | null>(null);
   const [fitScale, setFitScale] = useState(1);
   const [fitOffsetY, setFitOffsetY] = useState(0);
+  const [fitOffsetXZ, setFitOffsetXZ] = useState<[number, number]>([0, 0]);
 
   // Clone the scene so multiple instances don't share transforms.
   const scene = useMemo(() => gltf.scene.clone(true), [gltf.scene]);
@@ -78,6 +79,10 @@ export function GlbModel({
     const maxAxis = Math.max(size.x, size.y, size.z) || 1;
     const s = fitSize ? fitSize / maxAxis : 1;
     setFitScale(s);
+    const cx = -((box.min.x + box.max.x) / 2) * s;
+    const cz = -((box.min.z + box.max.z) / 2) * s;
+    // Auto-fitted models are centred on their footprint so placement is predictable.
+    setFitOffsetXZ(fitSize ? [cx, cz] : [0, 0]);
     if (groundAlign) {
       // After scaling by `s`, lift so lowest point sits at y=0 (inside outer group).
       setFitOffsetY(-box.min.y * s);
@@ -87,7 +92,7 @@ export function GlbModel({
     const fitted = box.clone();
     fitted.min.multiplyScalar(s);
     fitted.max.multiplyScalar(s);
-    if (groundAlign) fitted.translate(new THREE.Vector3(0, -box.min.y * s, 0));
+    fitted.translate(new THREE.Vector3(fitSize ? cx : 0, groundAlign ? -box.min.y * s : 0, fitSize ? cz : 0));
     onMeasured?.(fitted);
   }, [scene, fitSize, groundAlign, onMeasured]);
 
@@ -101,7 +106,7 @@ export function GlbModel({
 
   return (
     <group ref={outerRef} position={position} rotation={rotation} scale={scale as any}>
-      <group ref={fitRef} scale={fitScale} position={[0, fitOffsetY, 0]}>
+      <group ref={fitRef} scale={fitScale} position={[fitOffsetXZ[0], fitOffsetY, fitOffsetXZ[1]]}>
         <primitive object={scene} />
       </group>
     </group>

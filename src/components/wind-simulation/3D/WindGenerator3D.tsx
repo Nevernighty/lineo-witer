@@ -1,6 +1,5 @@
 import React, { useRef, useMemo, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Cylinder, Box, Sphere } from '@react-three/drei';
 import * as THREE from 'three';
 import { Obstacle, GeneratorSubtype, GENERATOR_SUBTYPES } from '../types';
 import { WindPhysicsConfig, calculateWindShear } from './WindPhysicsEngine';
@@ -8,6 +7,7 @@ import { useActiveBladePreset } from '@/store/useBladePresetStore';
 import { computePowerFromBladeGeometry } from '@/components/wind-simulation/EnergyCalculator';
 import { BladePresetTurbine3D } from './BladePresetTurbine3D';
 import { TurbineHudCard } from './TurbineHudCard';
+import { HAWT3Model, HAWT2Model, DarrieusModel, SavoniusModel, MicroModel } from './StockTurbineModels';
 import { useEnergyState } from '@/store/useEnergyStore';
 import { useGeneratorFocus, setHoveredGenerator, togglePinnedGenerator, clearPinnedGenerator } from '@/store/useGeneratorFocus';
 
@@ -51,164 +51,6 @@ export function calculateBladePresetPower(activePreset: ReturnType<typeof useAct
   if (adjustedSpeed < 2 || adjustedSpeed > 30) return 0;
   return computePowerFromBladeGeometry(activePreset.geometry, activePreset.rotorType, adjustedSpeed, airDensity, { heightOverDiameter: activePreset.heightOverDiameter }).power;
 }
-
-// HAWT 3-blade model
-const HAWT3Model: React.FC<{ towerHeight: number; rotorDiameter: number; nacelleSize: number; adjustedSpeed: number; towerColor: string; nacelleColor: string }> = 
-  ({ towerHeight, rotorDiameter, nacelleSize, adjustedSpeed, towerColor, nacelleColor }) => {
-  const bladesRef = useRef<THREE.Group>(null);
-  useFrame((_, delta) => { if (bladesRef.current) bladesRef.current.rotation.z += adjustedSpeed * 0.15 * delta; });
-  return (
-    <>
-      <Cylinder args={[0.3, 0.5, towerHeight, 8]} position={[0, towerHeight / 2, 0]}>
-        <meshPhongMaterial color={towerColor} />
-      </Cylinder>
-      <Box args={[nacelleSize, nacelleSize * 0.5, nacelleSize * 0.7]} position={[0, towerHeight, 0]}>
-        <meshPhongMaterial color={nacelleColor} />
-      </Box>
-      <mesh position={[0, towerHeight, nacelleSize * 0.4]}>
-        <sphereGeometry args={[nacelleSize * 0.2, 8, 8]} />
-        <meshPhongMaterial color="#ffffff" />
-      </mesh>
-      <group ref={bladesRef} position={[0, towerHeight, nacelleSize * 0.5]}>
-        {[0, 1, 2].map((i) => (
-          <group key={i} rotation={[0, 0, (i * Math.PI * 2) / 3]}>
-            <mesh position={[0, rotorDiameter * 0.25, 0]}>
-              <boxGeometry args={[0.4, rotorDiameter * 0.48, 0.12]} />
-              <meshPhongMaterial color="#e8e8e8" />
-            </mesh>
-            <mesh position={[0, rotorDiameter * 0.48, 0]}>
-              <boxGeometry args={[0.25, rotorDiameter * 0.06, 0.08]} />
-              <meshPhongMaterial color="#dddddd" />
-            </mesh>
-          </group>
-        ))}
-      </group>
-    </>
-  );
-};
-
-const HAWT2Model: React.FC<{ towerHeight: number; rotorDiameter: number; nacelleSize: number; adjustedSpeed: number; towerColor: string; nacelleColor: string }> = 
-  ({ towerHeight, rotorDiameter, nacelleSize, adjustedSpeed, towerColor, nacelleColor }) => {
-  const bladesRef = useRef<THREE.Group>(null);
-  useFrame((_, delta) => { if (bladesRef.current) bladesRef.current.rotation.z += adjustedSpeed * 0.2 * delta; });
-  return (
-    <>
-      <Cylinder args={[0.3, 0.5, towerHeight, 8]} position={[0, towerHeight / 2, 0]}>
-        <meshPhongMaterial color={towerColor} />
-      </Cylinder>
-      <Box args={[nacelleSize * 1.2, nacelleSize * 0.4, nacelleSize * 0.6]} position={[0, towerHeight, 0]}>
-        <meshPhongMaterial color={nacelleColor} />
-      </Box>
-      <group ref={bladesRef} position={[0, towerHeight, nacelleSize * 0.4]}>
-        {[0, 1].map((i) => (
-          <group key={i} rotation={[0, 0, i * Math.PI]}>
-            <mesh position={[0, rotorDiameter * 0.25, 0]}>
-              <boxGeometry args={[0.5, rotorDiameter * 0.48, 0.1]} />
-              <meshPhongMaterial color="#d0d0d0" />
-            </mesh>
-          </group>
-        ))}
-      </group>
-    </>
-  );
-};
-
-const DarrieusModel: React.FC<{ towerHeight: number; rotorDiameter: number; adjustedSpeed: number; towerColor: string }> = 
-  ({ towerHeight, rotorDiameter, adjustedSpeed, towerColor }) => {
-  const rotorRef = useRef<THREE.Group>(null);
-  useFrame((_, delta) => { if (rotorRef.current) rotorRef.current.rotation.y += adjustedSpeed * 0.12 * delta; });
-  const rotorH = towerHeight * 0.6;
-  return (
-    <>
-      <Cylinder args={[0.2, 0.3, towerHeight, 6]} position={[0, towerHeight / 2, 0]}>
-        <meshPhongMaterial color={towerColor} />
-      </Cylinder>
-      <group ref={rotorRef} position={[0, towerHeight * 0.5, 0]}>
-        {[0, 1, 2].map((i) => {
-          const angle = (i * Math.PI * 2) / 3;
-          const r = rotorDiameter * 0.4;
-          return (
-            <group key={i} rotation={[0, angle, 0]}>
-              <mesh position={[r * 0.5, 0, 0]}>
-                <boxGeometry args={[0.15, rotorH, r * 0.3]} />
-                <meshPhongMaterial color="#c0c8d0" />
-              </mesh>
-              <mesh position={[r * 0.25, rotorH * 0.45, 0]}>
-                <boxGeometry args={[r * 0.5, 0.12, 0.12]} />
-                <meshPhongMaterial color="#aaaaaa" />
-              </mesh>
-              <mesh position={[r * 0.25, -rotorH * 0.45, 0]}>
-                <boxGeometry args={[r * 0.5, 0.12, 0.12]} />
-                <meshPhongMaterial color="#aaaaaa" />
-              </mesh>
-            </group>
-          );
-        })}
-      </group>
-    </>
-  );
-};
-
-const SavoniusModel: React.FC<{ towerHeight: number; rotorDiameter: number; adjustedSpeed: number; towerColor: string }> = 
-  ({ towerHeight, rotorDiameter, adjustedSpeed, towerColor }) => {
-  const rotorRef = useRef<THREE.Group>(null);
-  useFrame((_, delta) => { if (rotorRef.current) rotorRef.current.rotation.y += adjustedSpeed * 0.08 * delta; });
-  const rotorH = towerHeight * 0.5;
-  const r = rotorDiameter * 0.35;
-  return (
-    <>
-      <Cylinder args={[0.2, 0.35, towerHeight, 6]} position={[0, towerHeight / 2, 0]}>
-        <meshPhongMaterial color={towerColor} />
-      </Cylinder>
-      <Cylinder args={[r * 1.2, r * 1.2, 0.15, 16]} position={[0, towerHeight * 0.75 + rotorH / 2, 0]}>
-        <meshPhongMaterial color="#888888" />
-      </Cylinder>
-      <Cylinder args={[r * 1.2, r * 1.2, 0.15, 16]} position={[0, towerHeight * 0.75 - rotorH / 2, 0]}>
-        <meshPhongMaterial color="#888888" />
-      </Cylinder>
-      <group ref={rotorRef} position={[0, towerHeight * 0.75, 0]}>
-        {[0, 1].map((i) => (
-          <group key={i} rotation={[0, i * Math.PI, 0]}>
-            <Cylinder args={[r * 0.5, r * 0.5, rotorH * 0.9, 8, 1, true, 0, Math.PI]} 
-              position={[r * 0.25, 0, 0]}>
-              <meshPhongMaterial color="#b0b8c0" side={THREE.DoubleSide} />
-            </Cylinder>
-          </group>
-        ))}
-      </group>
-    </>
-  );
-};
-
-const MicroModel: React.FC<{ towerHeight: number; rotorDiameter: number; adjustedSpeed: number; towerColor: string }> = 
-  ({ towerHeight, rotorDiameter, adjustedSpeed, towerColor }) => {
-  const bladesRef = useRef<THREE.Group>(null);
-  useFrame((_, delta) => { if (bladesRef.current) bladesRef.current.rotation.z += adjustedSpeed * 0.25 * delta; });
-  return (
-    <>
-      <Cylinder args={[0.15, 0.25, towerHeight, 6]} position={[0, towerHeight / 2, 0]}>
-        <meshPhongMaterial color={towerColor} />
-      </Cylinder>
-      <Sphere args={[0.6, 8, 8]} position={[0, towerHeight, 0.3]}>
-        <meshPhongMaterial color="#dddddd" />
-      </Sphere>
-      <mesh position={[0, towerHeight, -1.5]}>
-        <boxGeometry args={[0.05, 1.2, 2]} />
-        <meshPhongMaterial color="#aaaaaa" />
-      </mesh>
-      <group ref={bladesRef} position={[0, towerHeight, 0.8]}>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <group key={i} rotation={[0, 0, (i * Math.PI * 2) / 5]}>
-            <mesh position={[0, rotorDiameter * 0.2, 0]}>
-              <boxGeometry args={[0.2, rotorDiameter * 0.38, 0.06]} />
-              <meshPhongMaterial color="#f0f0f0" />
-            </mesh>
-          </group>
-        ))}
-      </group>
-    </>
-  );
-};
 
 // Energy absorption glow effect — for HAWT only (disc at rotor plane)
 const MAX_RINGS = 3;
