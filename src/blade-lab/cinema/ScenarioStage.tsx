@@ -96,11 +96,6 @@ function Rooftop5Stage({ R, H, isVAWT, anchor }: { R: number; H: number; isVAWT:
           <GlbModel url={spec.url} position={pos} fitSize={targetSize} groundAlign spin={0} onMeasured={onMeasured} />
         </Suspense>
       </StageAssetBoundary>
-      {/* Parapet upstream of the rotor footprint keeps the recirculation lesson intact */}
-      <mesh position={[anchor[0], roofY + R * 0.3, anchor[2] - Math.max(R, isVAWT ? R * 1.6 : R) - R * 0.4]}>
-        <boxGeometry args={[R * 5, R * 0.6, R * 0.15]} />
-        <meshStandardMaterial color="#3a3a40" roughness={0.85} />
-      </mesh>
       <Mast from={[anchor[0], roofY, anchor[2]]} to={anchor[1] + (isVAWT ? -H / 2 : 0)} R={R} />
     </group>
   );

@@ -56,9 +56,10 @@ export const BladePresetTurbine3D: React.FC<Props> = ({
 
   const bendStart = preset.bendThresholdPct ?? 0.7;
   const fractureAt = preset.fractureThresholdPct ?? 1.1;
-  const tsr = 7;
-  const tipSpeed = isVAWT ? adjustedSpeed * Math.max(1, tsr * 0.5) : adjustedSpeed * tsr;
   const safety = mat.maxTipSpeed;
+  // Regulated rotor: tip speed follows the wind up to rated, holds to cut-out,
+  // and only runs away (structural damage) in storm winds beyond cut-out.
+  const { ratedTip, tipSpeed } = regulatedTipSpeed(adjustedSpeed, isVAWT ? 3.5 : 7, safety * bendStart);
   const failureLevel = Math.max(0, Math.min(1.3,
     (tipSpeed - safety * bendStart) / Math.max(0.05, safety * (fractureAt - bendStart))
   ));
@@ -77,8 +78,11 @@ export const BladePresetTurbine3D: React.FC<Props> = ({
     const spinDamp = 1 - detachedFrac * 0.85;
 
     if (spinRef.current) {
-      if (isVAWT) spinRef.current.rotation.y += adjustedSpeed * 0.14 * dt * spinDamp;
-      else spinRef.current.rotation.z += adjustedSpeed * (isArchimedes ? 0.07 : 0.12) * dt * spinDamp;
+      // Visual angular speed follows the regulated tip speed (capped for readability).
+      const omega = Math.min(4.5, tipSpeed / Math.max(0.5, rotorDiameter / 2)) * (isArchimedes ? 0.5 : 1);
+      void ratedTip;
+      if (isVAWT) spinRef.current.rotation.y += omega * dt * spinDamp;
+      else spinRef.current.rotation.z -= omega * dt * spinDamp;
     }
 
     // Per-blade detach state with stagger
@@ -148,14 +152,20 @@ export const BladePresetTurbine3D: React.FC<Props> = ({
 
   return (
     <>
-      <mesh position={[0, towerHeight / 2, 0]}>
-        <cylinderGeometry args={[0.3, 0.5, towerHeight, 10]} />
-        <meshPhongMaterial color={towerColor} />
+      <mesh position={[0, towerHeight / 2, 0]} castShadow>
+        <cylinderGeometry args={[towerHeight * 0.011 + 0.18, towerHeight * 0.02 + 0.3, towerHeight, 20]} />
+        <meshStandardMaterial color={towerColor} roughness={0.55} metalness={0.25} />
       </mesh>
-      <mesh position={[0, towerHeight, 0]}>
-        <boxGeometry args={[nacelleSize, nacelleSize * 0.5, nacelleSize * 0.75]} />
-        <meshPhongMaterial color={nacelleColor} />
+      <mesh position={[0, towerHeight, -nacelleSize * 0.17]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <capsuleGeometry args={[nacelleSize * 0.24, nacelleSize * 1.15, 6, 16]} />
+        <meshStandardMaterial color={nacelleColor} roughness={0.4} metalness={0.15} />
       </mesh>
+      {!isArchimedes && (
+        <mesh position={[0, towerHeight, nacelleSize * 0.52 + nacelleSize * 0.1]} rotation={[Math.PI / 2, 0, 0]}>
+          <coneGeometry args={[nacelleSize * 0.22, nacelleSize * 0.36, 20]} />
+          <meshStandardMaterial color="#f4f6f8" roughness={0.35} />
+        </mesh>
+      )}
       <group ref={spinRef} position={[0, towerHeight, nacelleSize * 0.52]} scale={scale}>
         {isArchimedes && (
           <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, preset.geometry.tipRadius * 0.62]}>
@@ -175,6 +185,15 @@ export const BladePresetTurbine3D: React.FC<Props> = ({
     </>
   );
 };
+
+/** Pure helper: pitch/stall-regulated tip speed with storm overspeed. */
+export function regulatedTipSpeed(windSpeed: number, designTsr: number, safeTip: number, ratedWind = 11, cutOut = 25) {
+  const tsr = Math.min(designTsr, (safeTip * 0.8) / ratedWind);
+  const ratedTip = tsr * ratedWind;
+  const v = Math.max(0, windSpeed);
+  const tipSpeed = v <= ratedWind ? tsr * v : v <= cutOut ? ratedTip : ratedTip + tsr * (v - cutOut) * 3;
+  return { ratedTip, tipSpeed };
+}
 
 /**
  * Liam-F1 style blade: a conical helicoid along +Z (upwind nose at z=0, wide

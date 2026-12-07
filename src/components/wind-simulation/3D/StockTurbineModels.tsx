@@ -166,7 +166,7 @@ export const DarrieusModel: React.FC<VProps> = ({ towerHeight, rotorDiameter, ad
   const spin = useRef<THREE.Group>(null);
   const R = rotorDiameter * 0.22;
   const H = towerHeight * 0.6;
-  const blade = useMemo(() => buildTroposkeinBlade(R, H, R * 0.16), [R, H]);
+  const blade = useMemo(() => buildTroposkeinBlade(R, H, R * 0.26), [R, H]);
   useFrame((_, dt) => { if (spin.current) spin.current.rotation.y += visualOmega(4.5, adjustedSpeed, R) * Math.min(dt, 0.05); });
   return (
     <>
@@ -201,7 +201,7 @@ export const SavoniusModel: React.FC<VProps> = ({ towerHeight, rotorDiameter, ad
       <group ref={spin} position={[0, towerHeight * 0.75, 0]}>
         {[1, -1].map((sgn) => (
           <group key={sgn} rotation={[0, sgn > 0 ? 0 : Math.PI, 0]}>
-            <mesh position={[off * 0.5, 0, 0]}>
+            <mesh position={[0, 0, off]}>
               <cylinderGeometry args={[rb, rb, H * 0.96, 24, 1, true, 0, Math.PI]} />
               <meshStandardMaterial color="#c3ccd4" roughness={0.4} metalness={0.35} side={THREE.DoubleSide} />
             </mesh>
