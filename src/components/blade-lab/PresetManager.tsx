@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/use-toast';
 import { useCloudSync } from '@/hooks/useCloudSync';
 import type { BladeGeometry } from '@/aero/bem';
+import { presetDisplayName } from '@/utils/recentItems';
 
 const L = {
   ua: {
@@ -131,7 +132,7 @@ export function PresetManager({ lang, snapshot, onApply, onSend }: Props) {
 
 
   const doDuplicate = async (row: any) => {
-    const created = await duplicatePreset(row, `${row.name} ×2`);
+    const created = await duplicatePreset(row, `${presetDisplayName(row, lang)} ×2`);
     if (created) setRows((r) => [created, ...r]);
   };
 
@@ -200,7 +201,7 @@ export function PresetManager({ lang, snapshot, onApply, onSend }: Props) {
                     </div>
                   ) : (
                     <>
-                      <div className="truncate text-sm font-medium">{row.name}</div>
+                      <div className="truncate text-sm font-medium">{presetDisplayName(row, lang)}</div>
                       <div className="truncate text-[11px] text-muted-foreground">
                         {row.rotor_type} · {row.material_id ?? '—'} · {t.radius} {Number(row.geometry?.tipRadius ?? 0).toFixed(1)} m · {row.geometry?.nBlades ?? '—'} {t.blades}
                       </div>

@@ -1,5 +1,6 @@
 // Google-linked profile: presets, recent activity, settings sync.
 import { useEffect, useMemo, useState } from "react";
+import { presetDisplayName, isLegacyName as isPlaceholderLabel } from "@/utils/recentItems";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, LogOut, User as UserIcon, Trash2, Send, Copy, Download, Sparkles, Clock, Wind, Settings as SettingsIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -118,7 +119,7 @@ export default function Profile() {
 
   const handleOpenInLab = (p: any) => {
     (window as any).__pendingBladePreset = {
-      id: p.id, nameUA: p.name, nameEN: p.name, geometry: p.geometry,
+      id: p.id, nameUA: presetDisplayName(p, "ua"), nameEN: presetDisplayName(p, "en"), geometry: p.geometry,
       materialId: p.material_id ?? "gfrp", rotorType: p.rotor_type ?? "hawt",
     };
     navigate("/blade-lab");
@@ -144,7 +145,7 @@ export default function Profile() {
   const handleSendToSim = (p: any) => {
     // Persist as active preset and route to /
     try {
-      const active = { id: p.id, nameUA: p.name, nameEN: p.name, geometry: p.geometry, materialId: p.material_id ?? "gfrp", rotorType: p.rotor_type ?? "hawt", heightOverDiameter: 1, helicalTwistDeg: 0, bendThresholdPct: 0.7, fractureThresholdPct: 1.1 };
+      const active = { id: p.id, nameUA: presetDisplayName(p, "ua"), nameEN: presetDisplayName(p, "en"), geometry: p.geometry, materialId: p.material_id ?? "gfrp", rotorType: p.rotor_type ?? "hawt", heightOverDiameter: 1, helicalTwistDeg: 0, bendThresholdPct: 0.7, fractureThresholdPct: 1.1 };
       (window as any).__pendingBladePreset = active;
       navigate("/");
     } catch (e) { console.error(e); }
@@ -323,7 +324,7 @@ export default function Profile() {
                   <div className="rounded-lg border border-border/40 bg-card/30 divide-y divide-border/30">
                     {rows.slice(0, 12).map((h) => (
                       <div key={h.id} className="flex items-center gap-2 px-3 py-1.5 text-[12px]">
-                        <span className="truncate flex-1">{h.label ?? h.ref_id}</span>
+                        <span className="truncate flex-1">{isPlaceholderLabel(h.label) ? (lang === "ua" ? "Ротор без назви" : "Unnamed rotor") : h.label}</span>
                         <span className="text-[10px] text-muted-foreground tabular-nums">{new Date(h.opened_at).toLocaleString()}</span>
                       </div>
                     ))}

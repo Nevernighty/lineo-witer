@@ -31,6 +31,7 @@ import { PRESETS, clampGeometry } from '@/aero/presets';
 import { getMaterial } from '@/aero/materials';
 import { exportBladeSTL, downloadSTL } from '@/aero/stlExport';
 import { SITE_SCENARIOS, getSiteScenario } from '@/aero/sitePresets';
+import { presetDisplayName } from '@/utils/recentItems';
 import { calibrationFor } from '@/aero/calibration';
 import { Lang } from '@/utils/i18n';
 import { useDirector } from '@/blade-lab/cinema/useDirector';
@@ -289,7 +290,7 @@ export default function BladeLab() {
     if (typeof x.windSpeed === 'number') setWindSpeed(x.windSpeed);
     if (typeof x.tsr === 'number') setTsr(x.tsr);
     if (typeof x.siteId === 'string') setSiteId(x.siteId);
-    toast({ title: row.name });
+    toast({ title: presetDisplayName(row, lang) });
   }, []);
 
   const presetSnapshot = useCallback(() => {
